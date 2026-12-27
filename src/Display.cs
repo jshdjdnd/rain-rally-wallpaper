@@ -55,9 +55,6 @@ internal sealed partial class Rain {
         window.requestAnimationFrame=fn=>frame(t=>fn(time(t)));
         Object.defineProperty(performance,'now',{configurable:true,value:()=>time(now())});
     })()";
-    readonly ToolStripMenuItem[] views={
-        new ToolStripMenuItem("渲染"),new ToolStripMenuItem("对比"),new ToolStripMenuItem("网格")
-    };
     readonly ToolStripMenuItem panelOption=new ToolStripMenuItem("在桌面显示开关");
     readonly ToolStripMenuItem resetOption=new ToolStripMenuItem("把开关放回右下角");
     readonly ToolStripMenuItem displayNote=new ToolStripMenuItem("连接游戏后可切换画面");
@@ -74,7 +71,7 @@ internal sealed partial class Rain {
                 var parts=Array.ConvertAll(File.ReadAllText(preference).Split(','),Int32.Parse);
                 if(parts.Length>=6){
                     if(parts.Length>6&&Array.IndexOf(rates,parts[6])>=0)rate=parts[6];
-                    desired=Math.Min(100,Math.Max(0,parts[0]));splitValue=Math.Min(95,Math.Max(5,parts[1]));
+                    desired=Math.Min(100,Math.Max(0,parts[0]));splitValue=Math.Min(99,Math.Max(1,parts[1]));
                     panelEnabled=parts[2]!=0;collapsed=parts[3]!=0;panel.XPos=parts[4];panel.YPos=parts[5];
                 }
             }
@@ -82,9 +79,6 @@ internal sealed partial class Rain {
         panel.SetState(desired,splitValue,collapsed);
         AddRates();displayNote.Enabled=false;
         options.Items.Add(displayNote);
-        for(int i=0;i<3;i++){
-            int v=i;views[i].Click+=delegate{SelectView(v==0?0:v==1?splitValue:100);};options.Items.Add(views[i]);
-        }
         panelOption.Click+=delegate{ShowPanel(!panelEnabled);};
         resetOption.Click+=delegate{panelEnabled=true;panel.HomePosition();UpdatePanel();};
         options.Items.Add(new ToolStripSeparator());options.Items.Add(panelOption);options.Items.Add(resetOption);
@@ -128,10 +122,8 @@ internal sealed partial class Rain {
     void UpdatePanel(){
         if(panel==null||panel.IsDisposed||exiting)return;
         bool active=online&&ready&&available;
-        for(int i=0;i<3;i++){views[i].Enabled=active;views[i].Checked=active&&(desired==0?i==0:desired==100?i==2:i==1);}
-        views[1].Text="对比   "+splitValue+"% 网格";
-        displayNote.Visible=!active;panelOption.Checked=panelEnabled;
-        displayNote.Text=online&&ready?"当前网页暂不支持网格":"实时自动驾驶时可切换画面";
+        displayNote.Text=active?("网格占比  "+desired+"%"):(online&&ready?"当前网页暂不支持网格":"实时驾驶时可调网格比例");
+        panelOption.Checked=panelEnabled;
         resetOption.Enabled=true;
         panel.SetLimited(!active,online?(ready?"实时驾驶 · 点击查看菜单":"加载中 · 暂播本地循环"):(preferLive?"本地循环 · 正在等候重试":"本地循环 · 点击查看菜单"));
         panel.Display(panelEnabled);

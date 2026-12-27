@@ -15,7 +15,6 @@ internal sealed class DesktopSwitch:Form {
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern IntPtr ChildWindowFromPointEx(IntPtr parent,Point pt,uint flags);
     readonly Color amber=Color.FromArgb(255,199,75),ink=Color.FromArgb(17,28,31),bright=Color.FromArgb(232,242,241);
-    readonly string[] labels={"渲染","对比","网格"};
     readonly Action<int> change;
     readonly Action save;
     readonly Action menu,quit,rates;
@@ -30,9 +29,9 @@ internal sealed class DesktopSwitch:Form {
     public int XPos=-1,YPos=-1;
     bool onDesk;
     Point anchor,centerInParent;
-    const int side=6,cell=82,gutter=16,body=444,bar=46,mini=46,slider=32;
+    const int gutter=16,body=444,bar=46,mini=46,railL=103,railR=247;
     int WidthDip{get{return Compact?mini:body;}}
-    int HeightDip{get{return bar+(active==1&&!Compact&&!limited?slider:0);}}
+    int HeightDip{get{return bar;}}
     public DesktopSwitch(Action<int> pick,Action changed,Action context,Action exit,Action rateMenu){
         change=pick;save=changed;menu=context;quit=exit;rates=rateMenu;
         SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.Selectable,true);
@@ -52,10 +51,10 @@ internal sealed class DesktopSwitch:Form {
         Invalidate();
     }
     public void SetState(int pct,int mid,bool collapsed){
-        int before=active;bool folded=Compact;
-        Amount=Clamp(pct,0,100);Split=Clamp(mid,5,95);Compact=collapsed;
+        bool folded=Compact;
+        Amount=Clamp(pct,0,100);Split=Clamp(mid,1,99);Compact=collapsed;
         active=Amount==0?0:Amount==100?2:1;
-        if(before!=active||folded!=Compact){hover=-1;if(onDesk)Reposition();}
+        if(folded!=Compact){hover=-1;if(onDesk)Reposition();}
         Invalidate();
     }
     public void Fold(bool compact){SetState(Amount,Split,compact);save();}
@@ -101,15 +100,15 @@ internal sealed class DesktopSwitch:Form {
         if(x<0||y<0||x>=WidthDip||y>=HeightDip)return -1;
         if(Compact)return 3;
         if(x<gutter+2)return 4;
-        if(y>=bar-2&&active==1&&!limited)return 5;
         if(x>=372)return 6;
-        if(x>=gutter+cell*3&&x<333)return 8;
-        if(limited&&x<gutter+cell*3)return 7;
-        if(x>=gutter+cell*3)return 3;
-        return Clamp((x-gutter)/cell,0,2);
+        if(x>=333)return 3;
+        if(x>=262)return 8;
+        if(limited)return 7;
+        if(x>=railL-10)return 5;
+        return 4;
     }
     void Slide(int x){
-        int value=Clamp((int)Math.Round((x-27)*100d/323),5,95);
+        int value=Clamp((int)Math.Round((x-railL)*100d/(railR-railL)),0,100);
         if(value!=Amount)change(value);
     }
     protected override void OnMouseMove(MouseEventArgs e){
@@ -142,7 +141,6 @@ internal sealed class DesktopSwitch:Form {
             if(prior==6){BeginInvoke(quit);return;}
             if(prior==7){menu();return;}
             if(prior==3)Fold(!Compact);
-            else if(prior>=0&&prior<=2)change(prior==0?0:prior==1?Split:100);
         }
         if(prior==4||prior==5)save();
         Invalidate();
@@ -195,15 +193,19 @@ internal sealed class DesktopSwitch:Form {
             using(var dot=new SolidBrush(amber))g.FillEllipse(dot,29,19,8,8);
             TextAt(g,note,38,1,219,bar-2,13,bright);
         }
-        if(!limited)for(int i=0;i<3;i++){
-            int x=gutter+cell*i;bool selected=i==active;
-            Color c=selected?ink:bright;
-            if(selected||i==hover){
-                using(var p=RoundRect(x+1,side,cell-2,bar-2*side,10))
-                using(var b=new SolidBrush(selected?amber:Color.FromArgb(53,73,78)))g.FillPath(b,p);
+        if(!limited){
+            TextAt(g,"网格 "+Amount+"%",18,1,76,bar-2,13.2f,bright);
+            float pos=railL+(railR-railL)*Amount/100f;
+            using(var rail=new Pen(Color.FromArgb(94,120,127),4.4f))
+            using(var picked=new Pen(amber,4.4f))
+            using(var thumb=new SolidBrush(amber)){
+                rail.StartCap=rail.EndCap=picked.StartCap=picked.EndCap=LineCap.Round;
+                g.DrawLine(rail,railL,23,railR,23);
+                if(Amount>0)g.DrawLine(picked,railL,23,pos,23);
+                int r=hover==5||down==5?8:7;
+                g.FillEllipse(thumb,pos-r,23-r,r*2,r*2);
+                using(var hole=new SolidBrush(ink))g.FillEllipse(hole,pos-2.2f,20.8f,4.4f,4.4f);
             }
-            Glyph(g,i,x+12,14,c);
-            TextAt(g,labels[i],x+31,1,43,bar-2,14,c);
         }
         using(var line=new Pen(hover==3?amber:bright,1.9f)){
             line.StartCap=line.EndCap=LineCap.Round;line.LineJoin=LineJoin.Round;
@@ -225,16 +227,6 @@ internal sealed class DesktopSwitch:Form {
             g.DrawLine(power,388,14.6f,388,22);
         }
         TextAt(g,"退出",396,1,39,bar-2,13,quitColor);
-        if(limited||active!=1)return;
-        float pos=27+323*Split/100f;
-        using(var rail=new Pen(Color.FromArgb(93,121,127),3.7f))
-        using(var picked=new Pen(amber,3.7f))
-        using(var thumb=new SolidBrush(bright)){
-            rail.StartCap=rail.EndCap=picked.StartCap=picked.EndCap=LineCap.Round;
-            g.DrawLine(rail,27,59,350,59);g.DrawLine(picked,27,59,pos,59);
-            g.FillEllipse(thumb,pos-5.8f,53.2f,11.6f,11.6f);
-        }
-        TextAt(g,"网格 "+Split+"%",359,44,78,30,12.2f,bright);
     }
     public void SaveSample(string path){
         using(var img=new Bitmap(WidthDip*3,HeightDip*3))

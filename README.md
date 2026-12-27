@@ -4,7 +4,7 @@
 
 ## 把这句话发给能操作电脑的 AI
 
-> 请按 https://github.com/jshdjdnd/rain-rally-wallpaper 的说明，在我的 Windows 电脑上下载并校验最新版 RainRally.exe，启动实时自动驾驶壁纸，确认桌面右下角能切换渲染和网格，不要设置开机启动。
+> 请按 https://github.com/jshdjdnd/rain-rally-wallpaper 的说明，在我的 Windows 电脑上下载并校验最新版 RainRally.exe，启动实时自动驾驶壁纸，确认右下角的网格滑杆可以从 0% 拖到 100%，不要设置开机启动。
 
 ## 自己装只要两步
 
@@ -17,13 +17,11 @@
 
 ## 桌面右下角能做什么
 
-<img src="docs/compare_panel.png" width="555" alt="渲染、对比、网格、速度、收起、退出和网格比例滑杆">
+<img src="docs/compare_panel.png" width="555" alt="网格比例滑杆、播放速度、收起和退出">
 
 | 操作 | 效果 |
 | --- | --- |
-| 渲染 | 看正常的车内视角 |
-| 对比 | 左边网格、右边渲染。拖动下方滑杆调整比例，双击滑杆居中 |
-| 网格 | 展开整个场景的三维线框 |
+| 网格滑杆 | 从 0% 的完整渲染拖到 100% 的完整线框。中间位置是左边线框、右边渲染，双击滑杆居中 |
 | 1× | 选择 0.5、0.75、1、1.25、1.5 或 2 倍播放速度 |
 | 左边六个点 | 按住拖到桌面的其他位置 |
 | 小箭头 | 收起面板，点击小图标展开 |
@@ -48,7 +46,7 @@
 2. 下载到用户可写目录，例如 `%LOCALAPPDATA%\Programs\RainRally\RainRally.exe`。将 `Get-FileHash -Algorithm SHA256` 的结果与附件的 `digest` 或发布说明中的 SHA-256 核对。校验值缺失或不符就停下。保留用户原有文件，不要关闭系统安全功能。
 3. 运行 `RainRally.exe --live`。正在运行时使用这个参数可避免双击导致退出。不要添加开机启动项。要把缓存也留在独立的测试目录，首次启动时可用 `RainRally.exe --live --portable`，工作目录会放在 EXE 旁的 `RainRallyData`。
 4. 运行 `RainRally.exe --status`，稍等片刻读取工作目录的 `state\status.txt`，核对 UTC 时间是刚刚更新的。重复两次，确认 `mode=live`、`desktop=True`、`muted=True`，并且 `frame` 中的计时在前进。`loading` 或 `retrying` 表示仍在播放备选录像，不能报告实时模式已成功。
-5. 确认面板出现并可操作。可先记录原始 `mesh` 比例，使用 `--render` 和 `--mesh` 切换，每次等待一秒后重新请求状态，分别核对 `mesh=0` 和 `mesh=100`，最后恢复原显示模式。`--compare` 恢复上次使用的分屏比例。如果用户只要求试用并清理，在测试完成后用 `--stop` 关闭测试实例，只删除本次测试产生的目录和文件。
+5. 确认面板出现并可操作。左右端点也有命令行控制，便于部署验收。先记录原始 `mesh` 比例，使用 `--render` 和 `--mesh` 切换，每次等待一秒后重新请求状态，分别核对 `mesh=0` 和 `mesh=100`，最后恢复原显示模式。`--compare` 恢复上次使用的分屏比例。如果用户只要求试用并清理，在测试完成后用 `--stop` 关闭测试实例，只删除本次测试产生的目录和文件。
 
 ## 文件与隐私
 
