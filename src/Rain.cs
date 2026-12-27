@@ -111,6 +111,7 @@ internal sealed partial class Rain : Form {
             back.CoreWebView2.ExecuteScriptAsync("document.querySelector('video')?.pause()");
             back.IsVisible=false;
         }
+        SyncSound();
     }
     CoreWebView2 core;
     CoreWebView2Environment env;
@@ -176,7 +177,7 @@ internal sealed partial class Rain : Form {
                 Log("Local video renderer stopped, reloading.");try{player.Reload();}catch{}
             };
             player.NavigationCompleted+=delegate(object o,CoreWebView2NavigationCompletedEventArgs e){
-                if(e.IsSuccess&&!exiting)ApplyRate();
+                if(e.IsSuccess&&!exiting){ApplyRate();if(backRunning)SyncSound();}
                 if(!backRunning&&e.IsSuccess&&!exiting)player.ExecuteScriptAsync("document.querySelector('video')?.pause()");
             };
             player.Navigate(LocalPage);back.IsVisible=true;backRunning=true;
@@ -231,7 +232,7 @@ internal sealed partial class Rain : Form {
     void LoadMode(bool live){
         
         online=live;ready=false;available=false;UpdatePanel();started=DateTime.UtcNow;frozenCount=0;last="";previousLocal="";bootId++;
-        core.IsMuted=true;RunBackup(true);LabelNow(online?"40 秒本地循环 · 正在载入游戏":"40 秒本地循环");
+        core.IsMuted=true;RunBackup(true);SyncSound();LabelNow(PlaybackLabel());
         ctl.Bounds=new Rectangle(-ClientSize.Width+1,0,ClientSize.Width,ClientSize.Height);
         navigationId=null;
         core.Navigate(online?site:"about:blank");
@@ -242,7 +243,7 @@ internal sealed partial class Rain : Form {
         Log("Local fallback, reconnect at "+nextRetry.ToLocalTime().ToString("HH:mm:ss"));
         LoadMode(false);
     }
-    // Only our own muted, noninteractive WebView uses the original site's 'Watch it drive' choice.
+    // Only our own noninteractive WebView uses the original site's 'Watch it drive' choice.
     const string liveJS=@"(()=>{
         if(location.origin!=='https://nathanlamb.dev'||!document.body)return 'opening';
         const visible=e=>e&&e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).opacity!=='0';
@@ -291,7 +292,7 @@ internal sealed partial class Rain : Form {
         return 'drive:'+c.width+'x'+c.height+':'+clock;
     })()";
     const string offlineJS=@"(()=>{const v=document.querySelector('video');if(!v)return 'waiting';
-        if(v.error)return 'error'+v.error.code;v.muted=true;if(v.paused)v.play().catch(()=>{});
+        if(v.error)return 'error'+v.error.code;if(v.paused)v.play().catch(()=>{});
         return v.readyState>=2?'play:'+v.currentTime.toFixed(2):'wait';})()";
     async Task SavePreview(string tag,CoreWebView2 which=null){
         if(core==null||exiting)return;
@@ -332,7 +333,7 @@ internal sealed partial class Rain : Form {
             try{
                 if(online&&!ready)await KeepLocalPlaying();
                 if(exiting||id!=bootId)return;
-                if(!core.IsMuted)core.IsMuted=true;
+                if((muted||backRunning)&&!core.IsMuted)core.IsMuted=true;
                 var target=online?core:back.CoreWebView2;
                 var read=target.ExecuteScriptAsync(online?liveJS:offlineJS);
                 while(await Task.WhenAny(read,Task.Delay(1750))!=read){
@@ -347,8 +348,8 @@ internal sealed partial class Rain : Form {
                 if(ok&&!ready){
                     ready=true;
                     if(online){failCount=0;ctl.Bounds=ClientRectangle;RunBackup(false);ApplyView();}
-                    LabelNow(online?"实时自动驾驶 · 静音":preferLive?"40 秒本地循环 · 等待重试":"40 秒本地循环 · 静音");
-                    Log(modeName+" "+status+" muted="+core.IsMuted+" "+Desk.Info(Handle));
+                    LabelNow(PlaybackLabel());if(!online)SyncSound();
+                    Log(modeName+" "+status+" muted="+target.IsMuted+" "+Desk.Info(Handle));
                     ApplyRate();UpdatePanel();last="";frozenCount=0;review=DateTime.UtcNow;
                 }else if(!ok){
                     if(online&&ready){
@@ -364,7 +365,7 @@ internal sealed partial class Rain : Form {
                     last=status;
                     if(frozenCount>=4){Log("Playback stalled. "+status);if(online)Fallback();else {back.CoreWebView2.Reload();frozenCount=0;}return;}
                     if(checkNext){
-                        checkNext=false;Log("Verified "+status+" muted="+core.IsMuted+" "+Desk.Info(Handle));
+                        checkNext=false;Log("Verified "+status+" muted="+target.IsMuted+" "+Desk.Info(Handle));
                         await SavePreview(online?"live":"offline",target);if(online)await ReportDisplay();
                     }
                 }

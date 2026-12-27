@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 [CmdletBinding()]
 param(
-    [string]$Video = (Join-Path $PSScriptRoot 'local\forest.mp4'),
+    [string]$Video = (Join-Path $PSScriptRoot 'local\forest-sound.mp4'),
     [string]$OutDir = (Join-Path $PSScriptRoot 'dist')
 )
 $ErrorActionPreference = 'Stop'
@@ -13,7 +13,7 @@ $sdk = Join-Path $cache $version
 $zip = Join-Path $cache "webview2-$version.zip"
 $compiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (!(Test-Path -LiteralPath $compiler)) {throw 'The 64-bit .NET Framework C# compiler is required.'}
-if (!(Test-Path -LiteralPath $Video -PathType Leaf)) {throw 'Pass -Video with the path to a silent landscape H.264 MP4. See README.md.'}
+if (!(Test-Path -LiteralPath $Video -PathType Leaf)) {throw 'Pass -Video with the path to a landscape H.264 MP4, optionally with game audio. See README.md.'}
 foreach ($dir in @($cache,$sdk,$OutDir)) {New-Item -ItemType Directory -Path $dir -Force | Out-Null}
 if (!(Test-Path -LiteralPath $zip)) {
     $uri = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$version/microsoft.web.webview2.$version.nupkg"

@@ -5,7 +5,7 @@ using System.Threading;
 using System.Windows.Forms;
 internal static class Commands {
     const string token=@"Local\BlueprintFleet.RainRally.Wallpaper.";
-    public static readonly string[] Names={"stop","live","offline","check","render","compare","mesh","showbar","hidebar","left","fold","resetbar","right","center","status","slow","speed075","normal","speed125","fast","double"};
+    public static readonly string[] Names={"stop","live","offline","check","render","compare","mesh","showbar","hidebar","left","fold","resetbar","right","center","status","slow","speed075","normal","speed125","fast","double","mute","unmute"};
     public static readonly EventWaitHandle[] Signals=new EventWaitHandle[Names.Length];
     static Mutex lease;
     public static int Command;
@@ -21,7 +21,7 @@ internal static class Commands {
             catch(WaitHandleCannotBeOpenedException){}
             return true;
         }
-        if(cmd==0||cmd==3||cmd==14)return true;
+        if(cmd==0||cmd==3||cmd==14||cmd==21||cmd==22)return true;
         Command=cmd<0?1:cmd;
         for(int i=0;i<Signals.Length;i++)Signals[i]=new EventWaitHandle(false,EventResetMode.AutoReset,token+Names[i]);
         return false;

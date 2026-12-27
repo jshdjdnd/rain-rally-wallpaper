@@ -11,8 +11,8 @@ using System.Threading;
 [assembly: AssemblyDescription("雨林拉力动态壁纸 / 大鹅")]
 [assembly: AssemblyProduct("雨林拉力")]
 [assembly: AssemblyCompany("大鹅")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 internal static class Bundle {
     static readonly string root=Array.IndexOf(Environment.GetCommandLineArgs(),"--portable")>=0?

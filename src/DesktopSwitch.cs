@@ -17,7 +17,9 @@ internal sealed class DesktopSwitch:Form {
     readonly Color amber=Color.FromArgb(255,199,75),ink=Color.FromArgb(17,28,31),bright=Color.FromArgb(232,242,241);
     readonly Action<int> change;
     readonly Action save;
-    readonly Action menu,quit,rates;
+    readonly Action menu,quit,rates,toggleSound;
+    public bool Muted=true;
+    readonly ToolTip audioTip=new ToolTip{ShowAlways=true,InitialDelay=360,ReshowDelay=120,AutoPopDelay=2200};
     public string RateText="1×";
     bool limited;
     string note="正在载入";
@@ -29,11 +31,12 @@ internal sealed class DesktopSwitch:Form {
     public int XPos=-1,YPos=-1;
     bool onDesk;
     Point anchor,centerInParent;
-    const int gutter=16,body=444,bar=46,mini=46,railL=103,railR=247;
+    const int gutter=16,body=486,bar=46,mini=46,railL=103,railR=247;
     int WidthDip{get{return Compact?mini:body;}}
     int HeightDip{get{return bar;}}
-    public DesktopSwitch(Action<int> pick,Action changed,Action context,Action exit,Action rateMenu){
-        change=pick;save=changed;menu=context;quit=exit;rates=rateMenu;
+    public DesktopSwitch(Action<int> pick,Action changed,Action context,Action exit,Action rateMenu,Action audio){
+        change=pick;save=changed;menu=context;quit=exit;rates=rateMenu;toggleSound=audio;
+        Disposed+=delegate{audioTip.Dispose();};
         SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw|ControlStyles.Selectable,true);
         Text="雨林拉力 · 显示方式";AccessibleName="桌面壁纸显示方式";
         BackColor=ink;AutoScaleMode=AutoScaleMode.None;
@@ -100,9 +103,10 @@ internal sealed class DesktopSwitch:Form {
         if(x<0||y<0||x>=WidthDip||y>=HeightDip)return -1;
         if(Compact)return 3;
         if(x<gutter+2)return 4;
-        if(x>=372)return 6;
-        if(x>=333)return 3;
-        if(x>=262)return 8;
+        if(x>=414)return 6;
+        if(x>=375)return 3;
+        if(x>=304)return 8;
+        if(x>=262)return 9;
         if(limited)return 7;
         if(x>=railL-10)return 5;
         return 4;
@@ -121,7 +125,9 @@ internal sealed class DesktopSwitch:Form {
             Reposition();return;
         }
         if(down==5&&Capture){Slide(x);return;}
-        if(hit!=hover){hover=hit;Cursor=hit==4?Cursors.SizeAll:hit==5?Cursors.SizeWE:Cursors.Hand;Invalidate();}
+        if(hit!=hover){hover=hit;
+            audioTip.SetToolTip(this,hit==9?(Muted?"打开引擎声":"静音"):null);
+            Cursor=hit==4?Cursors.SizeAll:hit==5?Cursors.SizeWE:Cursors.Hand;Invalidate();}
     }
     protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);if(down<0){hover=-1;Invalidate();}}
     protected override void OnMouseDown(MouseEventArgs e){
@@ -137,6 +143,7 @@ internal sealed class DesktopSwitch:Form {
         if(e.Button==MouseButtons.Right){menu();return;}
         int prior=down;down=-1;Capture=false;
         if(prior==Hit(Unit(e.X),Unit(e.Y))){
+            if(prior==9){audioTip.Hide(this);audioTip.SetToolTip(this,null);toggleSound();return;}
             if(prior==8){rates();return;}
             if(prior==6){BeginInvoke(quit);return;}
             if(prior==7){menu();return;}
@@ -176,6 +183,20 @@ internal sealed class DesktopSwitch:Form {
             }
         }g.Restore(state);
     }
+    void DrawSpeaker(Graphics g){
+        // A permanent target even while the webpage loads or the local loop is active.
+        using(var slot=RoundRect(265,7,36,32,9))
+        using(var bg=new SolidBrush(hover==9||down==9?Color.FromArgb(67,92,95):Color.FromArgb(44,64,69)))g.FillPath(bg,slot);
+        var hue=Muted?bright:Color.FromArgb(142,234,207);
+        using(var icon=new SolidBrush(hue))
+            g.FillPolygon(icon,new[]{new Point(273,20),new Point(277,20),new Point(282,16),
+                new Point(282,30),new Point(277,26),new Point(273,26)});
+        using(var line=new Pen(Muted?Color.FromArgb(255,184,158):hue,1.85f)){
+            line.StartCap=line.EndCap=LineCap.Round;
+            if(Muted){g.DrawLine(line,286,20.7f,291,25.7f);g.DrawLine(line,286,25.7f,291,20.7f);}
+            else{g.DrawArc(line,279,19,8,8,-48,96);g.DrawArc(line,275,15,16,16,-48,96);}
+        }
+    }
     protected override void OnPaint(PaintEventArgs e){Draw(e.Graphics,scale);}
     void Draw(Graphics g,float zoom){
         g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
@@ -207,6 +228,8 @@ internal sealed class DesktopSwitch:Form {
                 using(var hole=new SolidBrush(ink))g.FillEllipse(hole,pos-2.2f,20.8f,4.4f,4.4f);
             }
         }
+        DrawSpeaker(g);
+        var group=g.Save();g.TranslateTransform(42,0);
         using(var line=new Pen(hover==3?amber:bright,1.9f)){
             line.StartCap=line.EndCap=LineCap.Round;line.LineJoin=LineJoin.Round;
             g.DrawLines(line,new[]{new Point(347,18),new Point(352,23),new Point(347,28)});
@@ -227,6 +250,7 @@ internal sealed class DesktopSwitch:Form {
             g.DrawLine(power,388,14.6f,388,22);
         }
         TextAt(g,"退出",396,1,39,bar-2,13,quitColor);
+        g.Restore(group);
     }
     public void SaveSample(string path){
         using(var img=new Bitmap(WidthDip*3,HeightDip*3))

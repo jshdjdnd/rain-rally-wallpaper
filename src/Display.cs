@@ -55,6 +55,50 @@ internal sealed partial class Rain {
         window.requestAnimationFrame=fn=>frame(t=>fn(time(t)));
         Object.defineProperty(performance,'now',{configurable:true,value:()=>time(now())});
     })()";
+    // Keep the Windows mixer untouched. A fresh launch is always quiet.
+    bool muted=true;
+    readonly ToolStripMenuItem soundOption=new ToolStripMenuItem("静音");
+    void ToggleSound(){SetMuted(!muted);}
+    void SetMuted(bool value){
+        if(exiting)return;
+        muted=value;
+        SyncSound();
+    }
+    string PlaybackLabel(){
+        string v=online&&ready?"实时自动驾驶":online?"40 秒本地循环 · 正在载入游戏":
+            preferLive?"40 秒本地循环 · 等待重试":"40 秒本地循环";
+        return v+(muted?" · 静音":" · 有声");
+    }
+    const string audioJS=@"(enabled=>{
+        if(location.origin!=='https://nathanlamb.dev')return 'loading';
+        const s=document.getElementById('sound');
+        if(!s||s.type!=='checkbox')return 'missing';
+        if(s.checked!==enabled)s.click();
+        return s.checked?'on':'off';
+    })";
+    async void SyncSound(){
+        if(exiting||panel==null||panel.IsDisposed)return;
+        panel.Muted=muted;panel.Invalidate();
+        soundOption.Checked=muted;
+        bool local=backRunning&&back!=null;
+        bool game=online&&ready&&!local&&core!=null;
+        if(tray.Visible&&core!=null)LabelNow(PlaybackLabel());
+        try{
+            // The hidden WebView always stays muted. Set both gates before any await.
+            if(!game&&core!=null)core.IsMuted=true;
+            if(!local&&back!=null)back.CoreWebView2.IsMuted=true;
+            if(local){
+                var player=back.CoreWebView2;
+                player.IsMuted=muted;
+                await player.ExecuteScriptAsync("(()=>{const v=document.querySelector('video');if(!v)return;v.muted="+(muted?"true":"false")+";if(v.paused)v.play().catch(()=>{});})()");
+            }else if(game){
+                core.IsMuted=muted;
+                var current=core;
+                string stateResult=await current.ExecuteScriptAsync(audioJS+(muted?"(false)":"(true)"));
+                if(!exiting&&current==core&&game&&stateResult=="\"missing\"")Log("Game sound unavailable");
+            }
+        }catch(Exception e){if(!exiting)Log("Audio setting "+e.Message);}
+    }
     readonly ToolStripMenuItem panelOption=new ToolStripMenuItem("在桌面显示开关");
     readonly ToolStripMenuItem resetOption=new ToolStripMenuItem("把开关放回右下角");
     readonly ToolStripMenuItem displayNote=new ToolStripMenuItem("连接游戏后可切换画面");
@@ -64,7 +108,7 @@ internal sealed partial class Rain {
     DateTime nextSave=DateTime.MaxValue;
     string preference{get{return Path.Combine(state,"display.txt");}}
     void AddDisplays(){
-        panel=new DesktopSwitch(SelectView,SaveChoice,delegate{options.Show(Control.MousePosition);},StopNow,delegate{ratePopup.Show(Control.MousePosition);});
+        panel=new DesktopSwitch(SelectView,SaveChoice,delegate{options.Show(Control.MousePosition);},StopNow,delegate{ratePopup.Show(Control.MousePosition);},ToggleSound);
         bool collapsed=false;
         try{
             if(File.Exists(preference)){
@@ -77,6 +121,7 @@ internal sealed partial class Rain {
             }
         }catch{desired=0;splitValue=50;}
         panel.SetState(desired,splitValue,collapsed);
+        soundOption.Click+=delegate{ToggleSound();};soundOption.Checked=muted;options.Items.Add(soundOption);
         AddRates();displayNote.Enabled=false;
         options.Items.Add(displayNote);
         panelOption.Click+=delegate{ShowPanel(!panelEnabled);};
@@ -116,6 +161,8 @@ internal sealed partial class Rain {
            case 12:SelectView(75);break;
            case 13:SelectView(50);break;
            case 14:WriteStatus();break;
+           case 21:SetMuted(true);break;
+           case 22:SetMuted(false);break;
            default:if(cmd>=15&&cmd-15<rates.Length)SetRate(rates[cmd-15]);break;
         }
     }
@@ -185,8 +232,10 @@ internal sealed partial class Rain {
                 int p;if(int.TryParse(value.Trim('"'),out p))material=p.ToString();
             }
             if(exiting||bootId!=session)return;
+            var playing=backRunning&&back!=null?back.CoreWebView2:core;
             string[] rows={"utc="+DateTime.UtcNow.ToString("o"),"mode="+mode,"mesh="+material,
-                "speed="+SpeedName(rate),"frame="+last,"desktop="+Desk.IsWindowVisible(Handle),"muted="+(core!=null&&core.IsMuted),panel.Inspect()};
+                "speed="+SpeedName(rate),"frame="+last,"desktop="+Desk.IsWindowVisible(Handle),"muted="+(playing==null||playing.IsMuted),
+                "playingAudio="+(playing!=null&&playing.IsDocumentPlayingAudio),"backgroundMuted="+(backRunning?(core==null||core.IsMuted):(back==null||back.CoreWebView2.IsMuted)),panel.Inspect()};
             File.WriteAllLines(Path.Combine(state,"status.txt"),rows);
         }catch(Exception e){Log("Status unavailable "+e.Message);}
     }
