@@ -1,0 +1,22 @@
+# 本地运行时缓存和发行产物
+/local/
+/dist/
+/packages/
+/state/
+**/webLive/
+**/bin/
+**/obj/
+*.exe
+*.dll
+*.pdb
+*.zip
+*.mp4
+*.mkv
+*.log
+*.user
+*.suo
+*.tmp
+.env
+.env.*
+.vs/
+.vscode/
